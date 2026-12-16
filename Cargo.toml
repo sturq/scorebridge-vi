@@ -1,0 +1,31 @@
+[package]
+name = "scorebridge-vi"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+name = "scorebridge_vi"
+crate-type = ["cdylib", "rlib"]
+
+[workspace]
+resolver = "2"
+[workspace.package]
+edition = "2021"
+license = "MIT"
+version = "0.1.0"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "=1.0.157"
+toml = { version = "0.8", default-features = false, features = ["parse"] }
+radio-core = { path = "deps/crates/radio-core" }
+
+[target.'cfg(windows)'.dependencies]
+game-hooks = { path = "deps/crates/game-hooks" }
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_Security", "Win32_System_LibraryLoader", "Win32_System_SystemServices", "Win32_System_Threading"] }
+
+[profile.release]
+opt-level = 2
+strip = "symbols"

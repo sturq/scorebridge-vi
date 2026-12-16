@@ -1,0 +1,13 @@
+# All standard music stations feeding the native radio mixer. Not the mission score.
+replace_all_music = true
+default = "shuffle"
+volume = 0.8
+
+# One-based native table numbers. Talk and Off are always left alone.
+[stations]
+radio_1 = "favorites"
+# radio_2 = "playlist:Night Drive"
+# radio_3 = "genre:Rap"
+# radio_4 = "album:Example album"
+# radio_5 = "artist:Example artist"
+# radio_6 = "original"
