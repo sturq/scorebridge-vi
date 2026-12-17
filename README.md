@@ -1,6 +1,6 @@
 # Scorebridge VI
 
-![Illustrated dashboard at sunset, switching between two personal music collections](docs/hero.gif)
+[![GTA VI radio wheel: Night Drive, Monkeys Spinning Monkeys, Kevin MacLeod](docs/monkeys-spinning-monkeys-detail.jpg)](docs/monkeys-spinning-monkeys.jpg)
 
 **Keep the radio wheel. Bring your own tracks.** Scorebridge VI maps the existing music stations in GTA VI to local songs. Tune in with the game's controls, switch stations or turn the radio off. No F9 window, trainer, external player or streaming account.
 
@@ -8,24 +8,26 @@
 
 ## Now playing on the wheel
 
-**Version 0.2.0** shows the collection, song title and artist below the selected station. Switch stations and all three lines follow the selection. Click either close-up to see the full game window.
+**Version 0.2.0** shows the collection, song title and artist below the selected station. The screenshots here show three published songs in the native radio wheel. Click any close-up to see the full game window.
 
-| Night Drive | Coast Road |
+| Coast Road | City Lights |
 |:---:|:---:|
-| [![Vice City FM selected: Night Drive, After Midnight by Pacific Lines](docs/night-drive-detail.jpg)](docs/night-drive.jpg) | [![V-Rock selected: Coast Road, Silver Horizon by Harbor Club](docs/coast-road-detail.jpg)](docs/coast-road.jpg) |
-| **After Midnight** · Pacific Lines | **Silver Horizon** · Harbor Club |
+| [![V-Rock selected: Sneaky Snitch by Kevin MacLeod](docs/sneaky-snitch-detail.jpg)](docs/sneaky-snitch.jpg) | [![VCRR selected: Carefree by Kevin MacLeod](docs/carefree-detail.jpg)](docs/carefree.jpg) |
+| **Sneaky Snitch** · Kevin MacLeod | **Carefree** · Kevin MacLeod |
+
+**Where do the names come from?** The three MP3s had numbered filenames. Their index contained only the paths and playlist assignments, with no song titles or artists. Scorebridge read both fields from the embedded ID3 tags. The first line is the collection name you choose.
 
 | Turn the radio off | Close the wheel |
 |:---:|:---:|
 | [![Coast Road remains selected, with OFF in place of the song and artist](docs/radio-off.jpg)](docs/radio-off.jpg) | [![Back in the pickup without a separate player window](docs/drive.jpg)](docs/drive.jpg) |
 | The title and artist clear. The selected collection stays visible. | No extra player window or hotkey. |
 
-The wheel images are real captures from an offline 0.2.0 session with synthetic tracks. The names come from a test index, not text added to the screenshots. The driving view is from the earlier audio test. The [0.1.0 wheel](docs/wheel.jpg) shows the original game metadata for comparison.
+These are offline story-mode captures, cropped and resized without adding text. The Radio Off and driving views come from earlier checks. The [0.1.0 wheel](docs/wheel.jpg) shows the original game metadata for comparison.
 
 <details>
 <summary>What the two game tests demonstrate</summary>
 
-In 0.1.0 the stereo recording contained an alternating 661/997 Hz signal with the radio on, including after retuning, and no such signal with the radio off. The 0.2.0 preview adds a visual check: the wheel displayed the two assigned song and artist pairs, then cleared both on Radio Off. The stereo recording belongs to 0.1.0.
+In 0.1.0 the stereo recording contained an alternating 661/997 Hz signal with the radio on, including after retuning, and no such signal with the radio off. The 0.2.0 preview adds a visual check: the wheel displayed the correct ID3 metadata on three stations. In the separate switch-off test the song and artist cleared on Radio Off. The stereo recording belongs to 0.1.0.
 
 </details>
 
@@ -62,6 +64,8 @@ DLL_Loader/dlls/
 The plug-in needs read access only. Keep the index, settings and media private. Do not put links to other directories in the music tree.
 
 ## Station settings
+
+![Illustrated dashboard at sunset, switching between two personal music collections](docs/hero.gif)
 
 ```toml
 replace_all_music = true
@@ -119,6 +123,8 @@ cp target/x86_64-pc-windows-gnu/release/scorebridge_vi.dll ScorebridgeVI.dll
 ```
 
 ## Credits
+
+Music shown in the wheel: [Monkeys Spinning Monkeys](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400011), [Sneaky Snitch](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1100772) and [Carefree](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1400037) by Kevin MacLeod ([incompetech.com](https://incompetech.com/)), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The recordings were not modified and are not included.
 
 Based on the audio and station libraries of [THEO1761/GTA6 Custom Radio](https://github.com/THEO1761/gta6-custom-radio/tree/v0.1.0). Thanks to the upstream contributors. [MIT license](LICENSE) · [Notices](NOTICE)
 
