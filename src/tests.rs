@@ -6,6 +6,41 @@ fn parse(c: &str) -> Routes {
 }
 
 #[test]
+fn now_playing_follows_stream_and_station() {
+    let mut index: serde_json::Value = serde_json::from_slice(INDEX).unwrap();
+    index["songs"][1]["title"] = "Skyline".into();
+    index["songs"][1]["artist"] = "The Example".into();
+    index["playlists"][0]["display_name"] = "Night Drive".into();
+    let cfg = format!("{CONFIG}\nradio_2 = 'playlist:Night'\n[labels]\nfavorites='Favoriten'\nshuffle='Alle Songs'");
+    let mut r = Routes::parse(
+        Path::new("demo"),
+        &cfg,
+        &serde_json::to_vec(&index).unwrap(),
+    )
+    .unwrap();
+    r.shuffle(271);
+    assert_eq!(r.labels[0], "Favoriten");
+    assert_eq!(r.labels[1], "Night Drive");
+    assert_eq!(r.labels[21], "Alle Songs");
+    let active = playing([Some(21), Some(1)], [Some(0), Some(1)], [true, true]);
+    assert_eq!(active[21], Some(0));
+    let t = r.metadata(active[1].unwrap());
+    assert_eq!(
+        (t.title.as_str(), t.artist.as_str()),
+        ("Skyline", "The Example")
+    );
+    let inactive = playing([Some(21), None], [Some(1), Some(1)], [false, true]);
+    assert!(inactive.iter().all(Option::is_none));
+}
+#[test]
+fn tag_fallback_and_safe_labels() {
+    let r = parse(CONFIG);
+    assert_eq!(r.metadata(0).artist, "Duo");
+    assert_eq!(r.metadata(0).title, "one");
+    assert_eq!(plain("  <hey>\n~r~a\0 b "), "(hey) -r-a b");
+    assert_eq!(r.labels[1], "All songs");
+}
+#[test]
 fn defaults_and_exceptions() {
     let r = parse(&format!("{CONFIG}\nradio_2 = 'playlist:Night'\nradio_3 = 'genre:Synth'\nradio_4 = 'original'\nradio_5 = 'artist:Duo'"));
     assert_eq!(r.by_station[0], [1]);

@@ -11,3 +11,8 @@ radio_1 = "favorites"
 # radio_4 = "album:Example album"
 # radio_5 = "artist:Example artist"
 # radio_6 = "original"
+
+# Optional display names. Quote selectors containing a colon or spaces.
+# [labels]
+# favorites = "Starred"
+# "playlist:Night Drive" = "After Hours"

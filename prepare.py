@@ -60,12 +60,56 @@ def adapt_mixer(text):
     return text
 
 
+def adapt_hud(text):
+    # The upstream project adds two stations. Here the displayed metadata belongs
+    # to the 22 existing station IDs, not to decoder channels or tap order.
+    slots = range(22)
+    def array(values):
+        return '[' + ', '.join(values) + ']'
+    changes = [
+        ('const MAX_CUSTOM_SLOTS: usize = 2;', 'const MAX_CUSTOM_SLOTS: usize = 22;', 1),
+        ('[0xC057_C001_0000_0000, 0xC057_C002_0000_0000]',
+         array(f'0x{0xC057C001 + i:X}_0000_0000' for i in slots), 1),
+        ('[c"CRADIO_STN_0", c"CRADIO_STN_1"]',
+         array(f'c"CRADIO_STN_{i}"' for i in slots), 1),
+        ('[joaat_lower("CRADIO_STN_0"), joaat_lower("CRADIO_STN_1")]',
+         array(f'joaat_lower("CRADIO_STN_{i}")' for i in slots), 1),
+        ('[None, None]', '[const { None }; MAX_CUSTOM_SLOTS]', 4),
+        ('[AtomicUsize::new(0), AtomicUsize::new(0)]',
+         '[const { AtomicUsize::new(0) }; MAX_CUSTOM_SLOTS]', 1),
+        ('::new() }; 2];', '::new() }; MAX_CUSTOM_SLOTS];', 2),
+    ]
+    for suffix in ('000', '100', '300'):
+        changes.append((f'[0xC057_1{suffix}, 0xC057_2{suffix}]',
+                        array(f'0x{0xC0570 + n + 1:X}{suffix}' for n in slots), 1))
+    for old, new, count in changes:
+        if text.count(old) != count:
+            raise ValueError('Wrong display source: ' + old)
+        text = text.replace(old, new)
+    return text
+
+
 if __name__ == '__main__':
     if len(sys.argv) != 2:
         raise SystemExit('Usage: python3 -I prepare.py PATH-TO-UPSTREAM.tar.gz')
     files = read_sources(sys.argv[1])
     audio = 'crates/game-hooks/src/audio_hook.rs'
     files[audio] = adapt_mixer(files[audio].decode()).encode()
+    hud = 'crates/game-hooks/src/hud_hook.rs'
+    files[hud] = adapt_hud(files[hud].decode()).encode()
+    decoder = 'crates/radio-core/src/decoder.rs'
+    source = files[decoder].decode()
+    if source.count('impl AudioPipeline {') != 1:
+        raise ValueError('Wrong decoder source')
+    files[decoder] = source.replace('impl AudioPipeline {', '''impl AudioPipeline {
+    /// A queued file or the previous song's fade is not proof of playback.
+    pub fn playback_started(&self) -> bool {
+        let current = self.shared.current_gen.load(Ordering::Acquire);
+        current != 0 && self.shared.acknowledged_gen.load(Ordering::Acquire) == current
+            && self.shared.consumer_popped.load(Ordering::Acquire)
+                > self.shared.discard_until.load(Ordering::Acquire)
+    }
+''').encode()
     dest = ROOT / 'deps'
     dest.mkdir()
     for key, data in files.items():

@@ -8,8 +8,9 @@ https://github.com/THEO1761/gta6-custom-radio/tree/1e8f1c8a11232379428bf525329f1
 Copyright (c) 2026 gta6-custom-radio contributors. See LICENSE.
 
 prepare.py checks the upstream files and adapts the stereo consumer count,
-frame availability checks and mono fallback. Scorebridge VI supplies its own
-station routing, selection rules, local index, loader entry point and tests.
+frame availability checks, mono fallback, display slots and decoder playback
+status. Scorebridge VI supplies its own station routing, selection rules,
+metadata mapping, local index, loader entry point and tests.
 It does not include the upstream proxy DLL, manager or game assets.
 
 Game screenshots document interoperability. The game, trademarks, artwork

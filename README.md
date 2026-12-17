@@ -4,19 +4,34 @@
 
 **Keep the radio wheel. Bring your own tracks.** Scorebridge VI maps the existing music stations in GTA VI to local songs. Tune in with the game's controls, switch stations or turn the radio off. No F9 window, trainer, external player or streaming account.
 
-[Download](https://github.com/sturq/scorebridge-vi/releases/latest) · [Install](#install) · [Station settings](#station-settings) · [Build](#build)
+[**0.2.0 preview · Now Playing**](https://github.com/sturq/scorebridge-vi/releases/tag/v0.2.0) · [Stable download](https://github.com/sturq/scorebridge-vi/releases/latest) · [Install](#install) · [Station settings](#station-settings) · [Build](#build)
 
-## In the driver's seat
+## Now playing on the wheel
 
-| Choose a station | Back in the car |
+**Version 0.2.0** shows the collection, song title and artist below the selected station. Switch stations and all three lines follow the selection. Click either close-up to see the full game window.
+
+| Night Drive | Coast Road |
 |:---:|:---:|
-| [![The native radio selector with Emotion 98.3 selected](docs/wheel.jpg)](docs/wheel.jpg) | [![Back in the pickup with no separate player window](docs/drive.jpg)](docs/drive.jpg) |
+| [![Vice City FM selected: Night Drive, After Midnight by Pacific Lines](docs/night-drive-detail.jpg)](docs/night-drive.jpg) | [![V-Rock selected: Coast Road, Silver Horizon by Harbor Club](docs/coast-road-detail.jpg)](docs/coast-road.jpg) |
+| **After Midnight** · Pacific Lines | **Silver Horizon** · Harbor Club |
 
-Both screenshots are from the same offline session. The original HUD still shows the game's track title, not your local file's name. To check the audio separately, I used an alternating 661/997 Hz test track and recorded the game's stereo output. The signal was present with the radio on and absent with it off.
+| Turn the radio off | Close the wheel |
+|:---:|:---:|
+| [![Coast Road remains selected, with OFF in place of the song and artist](docs/radio-off.jpg)](docs/radio-off.jpg) | [![Back in the pickup without a separate player window](docs/drive.jpg)](docs/drive.jpg) |
+| The title and artist clear. The selected collection stays visible. | No extra player window or hotkey. |
+
+The wheel images are real captures from an offline 0.2.0 session with synthetic tracks. The names come from a test index, not text added to the screenshots. The driving view is from the earlier audio test. The [0.1.0 wheel](docs/wheel.jpg) shows the original game metadata for comparison.
+
+<details>
+<summary>What the two game tests demonstrate</summary>
+
+In 0.1.0 the stereo recording contained an alternating 661/997 Hz signal with the radio on, including after retuning, and no such signal with the radio off. The 0.2.0 preview adds a visual check: the wheel displayed the two assigned song and artist pairs, then cleared both on Radio Off. The stereo recording belongs to 0.1.0.
+
+</details>
 
 ## What changes
 
-The plug-in uses the game's radio mixer, not a second audio output. A music station can play your whole library, favorites, a playlist, a genre, an album or an artist. Up to eight active radio channels have independent decoders. Station names and artwork stay original. The illustrations show the idea, not a replacement dashboard.
+The plug-in uses the game's radio mixer, not a second audio output. A music station can play your whole library, favorites, a playlist, a genre, an album or an artist. Up to eight active radio channels have independent decoders. Station logos and positions stay the same. In 0.2.0 a mapped station shows its collection label instead of the original station name. If the game display is unavailable, the original HUD remains in place. The animated illustrations show the idea, not a replacement dashboard.
 
 The scope is **native radio music**. `replace_all_music` means all eligible music stations. It doesn't intercept the final game mix, story score, menu themes, dialogue or standalone sound effects. A world speaker or earbud has to use the same radio channels to be eligible. Talk stations and Radio Off stay with the game.
 
@@ -71,9 +86,20 @@ A version 1 JSON index can also carry `genre:`, `artist:` and `album:` selection
 {
   "version": 1,
   "songs": [{"path": "Favorites/Skyline.mp3", "favorite": true,
-             "genres": ["Synth"], "album": "Night Lights", "artists": ["Example"]}],
-  "playlists": [{"name": "Night Drive", "tracks": [0]}]
+             "title": "Skyline", "artist": "Pacific Lines",
+             "genres": ["Synth"], "album": "Night Lights", "artists": ["Pacific Lines"]}],
+  "playlists": [{"name": "Night Drive", "display_name": "After Hours", "tracks": [0]}]
 }
+```
+
+`title` and `artist` are optional. If `artist` is absent, the plug-in first joins the `artists` list. For missing display fields it reads tags when the song plays. With no title tag it uses the file name without the extension. The folder indexer does not need to read tags up front.
+
+To show a shorter collection name, use the playlist's `display_name` or add a `[labels]` table to `Scorebridge.toml`. A configured label takes precedence. The selector still refers to the **original** playlist name:
+
+```toml
+[labels]
+favorites = "Starred"
+"playlist:Night Drive" = "After Hours"
 ```
 
 ### Diagnostics and removal
@@ -82,7 +108,7 @@ A version 1 JSON index can also carry `genre:`, `artist:` and `album:` selection
 
 ## Build
 
-Use Rust 1.94, Python 3.11+, MinGW-w64 and the Windows GNU Rust target. Start from a clean checkout. Download the pinned [upstream source archive](https://github.com/THEO1761/gta6-custom-radio/archive/1e8f1c8a11232379428bf525329f16b32dc57571.tar.gz). `prepare.py` verifies the selected source files before adapting the mixer for independent radio channels. It does not execute upstream installers.
+Use Rust 1.94, Python 3.11+, MinGW-w64 and the Windows GNU Rust target. Start from a clean checkout. Download the pinned [upstream source archive](https://github.com/THEO1761/gta6-custom-radio/archive/1e8f1c8a11232379428bf525329f16b32dc57571.tar.gz). `prepare.py` verifies the selected source files before adapting the mixer, station display slots and playback detection. It does not execute upstream installers.
 
 ```sh
 python3 -I prepare.py /path/to/upstream.tar.gz

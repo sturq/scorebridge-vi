@@ -2,6 +2,7 @@
 #[cfg(windows)]
 mod native;
 
+use radio_core::metadata::{read_track_meta, TrackMeta};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -17,6 +18,8 @@ struct Settings {
     default: String,
     #[serde(default)]
     stations: BTreeMap<String, String>,
+    #[serde(default)]
+    labels: BTreeMap<String, String>,
     #[serde(default = "normal_volume")]
     volume: f32,
 }
@@ -27,6 +30,10 @@ fn normal_volume() -> f32 {
 #[derive(Deserialize)]
 struct Record {
     path: String,
+    #[serde(default)]
+    title: String,
+    #[serde(default)]
+    artist: String,
     #[serde(default)]
     favorite: bool,
     #[serde(default)]
@@ -39,6 +46,8 @@ struct Record {
 #[derive(Deserialize)]
 struct Playlist {
     name: String,
+    #[serde(default)]
+    display_name: String,
     tracks: Vec<usize>,
 }
 #[derive(Deserialize)]
@@ -78,8 +87,27 @@ fn song_path(root: &Path, index: usize, raw: &str) -> Option<PathBuf> {
     Some(root.join("Music").join(raw))
 }
 
+// Catalog text is plain text, never Scaleform markup or GTA control codes.
+fn plain(s: &str) -> String {
+    s.chars()
+        .take(256)
+        .map(|c| match c {
+            '<' => '(',
+            '>' => ')',
+            '~' => '-',
+            c if c.is_control() => ' ',
+            _ => c,
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 struct Routes {
     files: Vec<PathBuf>,
+    info: Vec<TrackMeta>,
+    labels: [String; STATIONS],
     by_station: [Vec<usize>; STATIONS],
     volume: f32,
 }
@@ -106,6 +134,7 @@ impl Routes {
             .enumerate()
             .map(|(i, s)| song_path(root, i, &s.path))
             .collect::<Option<Vec<_>>>()?;
+        let mut labels: [String; STATIONS] = std::array::from_fn(|_| String::new());
         let mut by_station = std::array::from_fn(|_| Vec::new());
         for (i, dst) in by_station.iter_mut().enumerate() {
             let choice = cfg
@@ -120,6 +149,15 @@ impl Routes {
             if choice == "original" {
                 continue;
             }
+            let fallback = match choice {
+                "shuffle" => "All songs",
+                "favorites" => "Favorites",
+                _ => choice.split_once(':')?.1,
+            };
+            labels[i] = plain(cfg.labels.get(choice).map_or(fallback, String::as_str));
+            if labels[i].is_empty() {
+                labels[i] = plain(fallback);
+            }
             if let Some(name) = choice.strip_prefix("playlist:") {
                 let mut lists = lib
                     .playlists
@@ -131,6 +169,10 @@ impl Routes {
                         || list.tracks.iter().any(|&k| k >= files.len())
                     {
                         return None;
+                    }
+                    let label = plain(&list.display_name);
+                    if !label.is_empty() && !cfg.labels.contains_key(choice) {
+                        labels[i] = label;
                     }
                     dst.clone_from(&list.tracks);
                 }
@@ -151,11 +193,41 @@ impl Routes {
                 }
             }
         }
+        let info = lib
+            .songs
+            .into_iter()
+            .map(|song| {
+                let artist = if song.artist.trim().is_empty() {
+                    song.artists.join(", ")
+                } else {
+                    song.artist
+                };
+                TrackMeta {
+                    title: plain(&song.title),
+                    artist: plain(&artist),
+                }
+            })
+            .collect();
         Some(Self {
             files,
+            labels,
+            info,
             by_station,
             volume: cfg.volume,
         })
+    }
+    fn metadata(&self, id: usize) -> TrackMeta {
+        let mut meta = self.info[id].clone();
+        if meta.title.is_empty() || meta.artist.is_empty() {
+            let tags = read_track_meta(&self.files[id]);
+            if meta.title.is_empty() {
+                meta.title = plain(&tags.title);
+            }
+            if meta.artist.is_empty() {
+                meta.artist = plain(&tags.artist);
+            }
+        }
+        meta
     }
     fn enabled(&self, index: usize, talk: bool) -> bool {
         !talk && self.by_station.get(index).is_some_and(|v| !v.is_empty())
@@ -171,6 +243,23 @@ impl Routes {
             }
         }
     }
+}
+
+// A source becomes visible only after its new generation has reached the mixer.
+fn playing<const N: usize>(
+    tuned: [Option<usize>; N],
+    queued: [Option<usize>; N],
+    delivered: [bool; N],
+) -> [Option<usize>; STATIONS] {
+    let mut tracks = [None; STATIONS];
+    for i in 0..N {
+        if let (Some(station), Some(id), true) = (tuned[i], queued[i], delivered[i]) {
+            if let Some(slot) = tracks.get_mut(station) {
+                slot.get_or_insert(id);
+            }
+        }
+    }
+    tracks
 }
 
 #[derive(Default)]

@@ -5,6 +5,7 @@ use game_hooks::{
     is_talk_station_hash,
     sigscan::find_game_module,
     stations::{ActivatedSlot, ActivatedSlots, HookStatus, StationTableHook},
+    HudMetadataHook, StockSkipController, CUSTOM_ARTIST_HASHES, CUSTOM_TITLE_HASHES,
 };
 use radio_core::decoder::{AudioConsumer, AudioPipeline};
 use std::{
@@ -112,7 +113,7 @@ fn run(module: HMODULE) -> Option<()> {
         Some((stations, mixer))
     })?;
     // These are read-only descriptors for the poller. Never call activate/restore:
-    // the stock station table, order, HUD, DJ and transport remain game-owned.
+    // the stock station table, order, DJ and transport remain game-owned.
     let watched = ActivatedSlots {
         mgr_ptr: stations.mgr_ptr,
         orig_num_visible: stations.num_visible,
@@ -156,6 +157,39 @@ fn run(module: HMODULE) -> Option<()> {
             note!("Mixer unavailable; leaving audio to game");
             None
         })?;
+    // Match each native station's own track. Never use the first active channel:
+    // a radio on the street and the current car can both be active.
+    let display = StockSkipController::install(module.base, module.image_size)
+        .ok()
+        .and_then(|tracks| {
+            let hud = HudMetadataHook::install(module.base, module.image_size).ok()?;
+            if !hud.has_inner_track_hash_hooks() {
+                return None;
+            }
+            let entries = StationTableHook::snapshot_station_ui_entries(watched.mgr_ptr);
+            let report = hud.configure_station_ui_entries(&entries);
+            note!(
+                "Display ready: {} stations, {:?}",
+                watched.slots.len(),
+                report.detected_name_field
+            );
+            for station in &watched.slots {
+                let id = station.station_index;
+                hud.bind_slot_hashes(
+                    id,
+                    station.name_hash,
+                    Some(CUSTOM_TITLE_HASHES[id]),
+                    Some(CUSTOM_ARTIST_HASHES[id]),
+                );
+                hud.update_slot_display(id, &routes.labels[id], &Default::default(), None);
+            }
+            Some((hud, tracks))
+        });
+    if display.is_none() {
+        note!("Native display unavailable; keeping original HUD");
+    }
+    let mut queued = [None; CHANNELS];
+    let mut shown = [None; super::STATIONS];
     let poller = StationTableHook::new(Some(resolved.clone()));
     let mut channels: [Channel; CHANNELS] = std::array::from_fn(|_| Channel::default());
     let mut mapping = [None; CHANNELS];
@@ -202,12 +236,36 @@ fn run(module: HMODULE) -> Option<()> {
                 Change::Release => {
                     mapping[i] = None;
                     hook.update_hw_slot_mapping(mapping);
+                    queued[i] = None;
                     p.load_track(None);
                 }
                 Change::Play(id) => {
+                    queued[i] = Some(id);
                     p.load_track(Some(routes.files[id].clone()));
                     mapping[i] = Some(i);
                     hook.update_hw_slot_mapping(mapping);
+                }
+            }
+        }
+        if let Some((hud, tracks)) = &display {
+            let now = super::playing(
+                tuned,
+                queued,
+                std::array::from_fn(|i| pipes[i].playback_started()),
+            );
+            for station in &watched.slots {
+                let id = station.station_index;
+                if now[id] != shown[id] {
+                    hud.set_slot_track_ptr(id, None);
+                    let metadata = now[id]
+                        .map(|song| routes.metadata(song))
+                        .unwrap_or_default();
+                    hud.update_slot_display(id, &routes.labels[id], &metadata, None);
+                    shown[id] = now[id];
+                }
+                // The native song can advance independently of our local decoder.
+                if now[id].is_some() && ticks % 4 == 0 {
+                    hud.set_slot_track_ptr(id, tracks.current_track_ptr(station.station_ptr));
                 }
             }
         }
